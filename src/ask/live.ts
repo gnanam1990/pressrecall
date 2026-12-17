@@ -17,6 +17,31 @@ export function extractProgram(content: string): string {
   return content.replace(/^\s*```[^\n`]*\n/, "").trim();
 }
 
+const MAX_RESPONSE_BYTES = MAX_PROGRAM_CHARS * 8;
+
+/** Reads the body as text, stopping (and cancelling the stream) past maxBytes. */
+async function readCapped(response: Response, maxBytes: number): Promise<string> {
+  if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("provider response too large");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw new Error("provider response too large");
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 /**
  * An OpenAI-compatible chat completion (Thesys by default), bounded in time
  * and size, with no tools and no retries. The caller validates the result.
@@ -37,8 +62,7 @@ export function createLiveModel(options: LiveModelOptions): LiveModel {
       signal: AbortSignal.timeout(options.timeoutMs),
     });
     if (!response.ok) throw new Error(`provider status ${response.status}`);
-    const raw = await response.text();
-    if (raw.length > MAX_PROGRAM_CHARS * 8) throw new Error("provider response too large");
+    const raw = await readCapped(response, MAX_RESPONSE_BYTES);
     const body = JSON.parse(raw) as { choices?: { message?: { content?: unknown } }[] };
     const content = body.choices?.[0]?.message?.content;
     if (typeof content !== "string") throw new Error("provider returned no program");
