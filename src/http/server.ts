@@ -10,6 +10,8 @@ export interface RouteResult {
   body?: unknown;
   /** When set, respond 302 with this Location. */
   redirect?: string;
+  /** When set, write these already-built chunks as a streamed response (used by the Ask route). */
+  stream?: { headers: Record<string, string>; chunks: string[] };
 }
 
 export interface Ctx {
@@ -137,6 +139,11 @@ export function createApp(opts: AppOptions): http.Server {
           res.writeHead(result.status ?? 302, { location: result.redirect });
           return res.end();
         }
+        if (result.stream) {
+          res.writeHead(result.status ?? 200, result.stream.headers);
+          for (const chunk of result.stream.chunks) res.write(chunk);
+          return res.end();
+        }
         return sendJson(res, result.status ?? 200, result.body ?? { ok: true });
       }
 
@@ -200,7 +207,8 @@ async function serveStatic(
   path: string,
   res: http.ServerResponse
 ): Promise<void> {
-  let p = path === "/" ? "/index.html" : path;
+  // A folder path ("/" or "/ask/") serves that folder's index.html.
+  const p = path.endsWith("/") ? `${path}index.html` : path;
   const full = normalize(join(root, p));
   if (!full.startsWith(root)) {
     sendJson(res, 403, { error: { code: "forbidden", message: "invalid path" } });

@@ -9,6 +9,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # Opt out of the OpenUI package's install-time telemetry.
+      DO_NOT_TRACK: "1"
+      OPENUI_TELEMETRY_DISABLED: "1"
     strategy:
       matrix:
         node-version: ["22.x", "24.x"]
