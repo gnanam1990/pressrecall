@@ -10,3 +10,6 @@ var/
 var/
 test-results/
 playwright-report/
+
+# Built by scripts/build-ask.mjs
+web/ask/ask.js

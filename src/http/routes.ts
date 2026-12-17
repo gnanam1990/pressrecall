@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Route } from "./server.js";
 import { mintToken, revokeToken } from "./auth.js";
+import { askRoute } from "./ask.js";
+import type { LiveModel } from "../ask/live.js";
 import {
   createCampaign,
   createPlacement,
@@ -71,11 +73,14 @@ export interface AppContext {
   objectDir: string;
   chain: SignerAdapter;
   redirectPolicy?: RedirectPolicy;
+  /** OpenUI Ask live model. Absent → every Ask answer is the code-built replay program. */
+  askModel?: LiveModel | undefined;
 }
 
 export function buildRoutes(app: AppContext): Route[] {
   const resolve = createResolver(app.redirectPolicy ?? { allowedHosts: [] });
   return [
+    askRoute({ ledgerLabel: app.chain.label, model: app.askModel }),
     {
       method: "POST",
       pattern: "/api/auth/token",

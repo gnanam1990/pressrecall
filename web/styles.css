@@ -204,3 +204,6 @@ summary::marker { color: var(--accent); }
   .topbar { padding: .5rem .6rem; }
   .brand .name { font-size: .95rem; }
 }
+
+/* Where the Ask page sent the user (web/app.js applyAskFocus). */
+.ask-focus { outline: 3px solid var(--accent); outline-offset: 3px; }

@@ -85,6 +85,80 @@ npx playwright install chromium   # one-time browser download
 npm run test:browser              # builds, launches the app, runs tests/browser
 ```
 
+## OpenUI Ask
+
+`/ask/?campaign=<id>` (linked as **Ask about this campaign** on every
+workspace) answers a plain question with a screen built from OpenUI
+components. PressRecall still computes every fact. OpenUI only picks and
+orders the components that show them.
+
+| Question | Screen |
+|---|---|
+| Which posters show the old date? | Wall map (sites marked REPRINT lit) + stale-site card |
+| Why is site B a reprint? | Stale-site card with the planner's own reason + reprint cost range |
+| What will a reprint cost? | Quote comparison, every quote in arrival order, with proof badges |
+| Is the campaign done? | Acceptance report and recall summary from the release report |
+
+Try it locally (sandbox only, synthetic data):
+
+```sh
+npm start                                   # http://127.0.0.1:4173
+node scripts/seed-ask-demo.mjs              # prints the Ask link for a synthetic campaign
+```
+
+Sign in as `act_buyer`, open the printed link and press one of the example
+questions.
+
+**What OpenUI does here.** The components (`WallMap`, `StaleSiteCard`,
+`ReprintQuote`, `QuoteCompare`, `ProofBadge`, `RecallSummary`,
+`AcceptanceReport`, `Note`) are defined once in `src/ask/spec.ts`. The
+server builds the system prompt from that library, the model (or the
+replay table) writes an OpenUI Lang program, and the server checks it with
+`createParser` plus PressRecall's own rules before any of it reaches the
+browser. The browser renders it with `<Renderer>` from
+`@openuidev/react-lang` in a small React island (`web-src/ask`, bundled by
+`scripts/build-ask.mjs`). The vanilla workspace is unchanged apart from the
+link and a focus hook.
+
+**Replay and live modes.**
+
+- *Replay* (default, no key): a fixed OpenUI Lang program per question
+  type, filled with ids from the campaign. The badge says
+  "Replay layout".
+- *Live*: set `PRESSRECALL_ASK_MODE=live`, `THESYS_API_KEY` and
+  `MODEL_NAME` (optional `MODEL_BASE_URL`, default
+  `https://api.thesys.dev/v1`, and `PRESSRECALL_ASK_TIMEOUT_MS`, default
+  20000). If the model fails or its program breaks a rule, the server sends
+  the replay program instead and the badge names the reason.
+  Live calls are capped at 2 at once and 20 a minute per server; over the
+  cap the answer is the replay program.
+
+**Guardrails.**
+
+- The program holds ids only. Every state, reason, price, hash and count on
+  screen comes from PressRecall (`src/ask/facts.ts`) through the host, never
+  from the model. Model text with digits or links is rejected.
+- Generated buttons can only open a site or a workspace card
+  (`OpenSite`, `OpenStage`). Approve, pay, release and sign stay in the fixed
+  workspace cards, labelled SANDBOX.
+- No quote is picked or ranked. Shop payout details and private contacts
+  are never sent to the model or shown on the Ask page.
+- The route uses the existing role and scope checks: buyer, agent,
+  coordinator and operator can ask; quotes are shown only to roles that
+  can already read them; printers cannot ask.
+- The question is cut to 500 characters, scrubbed of emails, links and long
+  numbers, and passed to the model as untrusted text.
+
+**Honest limits.**
+
+- Live mode is covered by tests with a fake model only. It has not been run
+  against the real Thesys API from this repo.
+- In replay mode the question type comes from keywords, not language
+  understanding.
+- The planner's network checks (`plans/evaluate`) stay a human action; Ask
+  reads the last stored result.
+- Sandbox only. Real spending has not been tested.
+
 ## Live mode
 
 `PRESSRECALL_CHAIN_ADAPTER=altana` opts into the real provider path. The

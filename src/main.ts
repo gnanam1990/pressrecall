@@ -8,6 +8,7 @@ import {
 } from "./live-guard.js";
 import { createApp } from "./http/server.js";
 import { buildRoutes } from "./http/routes.js";
+import { liveModelFromEnv } from "./ask/live.js";
 import { SandboxChainAdapter } from "./chain/sandbox.js";
 import { AltanaAdapter } from "./chain/altana.js";
 import type { SignerAdapter } from "./chain/adapter.js";
@@ -89,6 +90,8 @@ const server = createApp({
         .map((h) => h.trim())
         .filter(Boolean),
     },
+    // OpenUI Ask: replay by default; live only with PRESSRECALL_ASK_MODE=live plus a key and model.
+    askModel: liveModelFromEnv(process.env),
   }),
   staticDir: webDir,
   // Isolated-demo auth ONLY when explicitly requested; never default.

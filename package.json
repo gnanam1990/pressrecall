@@ -8,8 +8,8 @@
     "node": ">=22.5.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "check": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json && node scripts/build-ask.mjs",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json",
     "start": "node dist/src/main.js",
     "predev": "npm run build",
     "dev": "node dist/src/main.js",
@@ -21,11 +21,19 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.10.0",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "esbuild": "0.28.2",
     "playwright": "^1.65.1",
     "typescript": "^5.7.0"
   },
   "dependencies": {
     "@altananetwork/sdk": "1.1.0",
-    "viem": "2.57.18"
+    "@openuidev/lang-core": "1.3.0",
+    "@openuidev/react-lang": "1.3.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "viem": "2.57.18",
+    "zod": "4.6.7"
   }
 }

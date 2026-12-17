@@ -430,7 +430,9 @@ function renderWorkspace(root, cid, b) {
         h("h1", { style: "margin-bottom:.15rem" }, c.name),
         h("div", { class: "muted small" },
           `${c.status} · cap ${atoms(c.budgetCapAtoms, c.budgetToken)}`)),
-      h("button", { class: "ghost small", type: "button", onclick: refresh }, "Refresh")),
+      h("div", { class: "row" },
+        h("a", { class: "ghost small", href: `/ask/?campaign=${encodeURIComponent(cid)}` }, "Ask about this campaign"),
+        h("button", { class: "ghost small", type: "button", onclick: refresh }, "Refresh"))),
     h("div", { class: "banner sandbox", role: "note" },
       `Settlement adapter: ${esc(b.ledgerLabel || "SANDBOX")} — simulated ledger, not real money. Live Celo spend remains a separately authorized pilot.`));
 
@@ -440,6 +442,33 @@ function renderWorkspace(root, cid, b) {
   root.append(settlementCard(cid, b, refresh));
   root.append(fulfillmentCard(cid, b, refresh));
   root.append(releaseCard(cid, b, refresh));
+  applyAskFocus(root);
+}
+
+// The Ask page (web/ask) stores where its button pointed; scroll there once.
+// It only moves focus: every action still needs the card's own buttons.
+function applyAskFocus(root) {
+  let focus = null;
+  try {
+    focus = JSON.parse(sessionStorage.getItem("pr_focus") || "null");
+  } catch {
+    focus = null;
+  }
+  sessionStorage.removeItem("pr_focus");
+  if (!focus) return;
+  let target = null;
+  if (focus.kind === "site" && typeof focus.id === "string") {
+    target = [...root.querySelectorAll(".site-card[data-placement-id]")]
+      .find((el) => el.getAttribute("data-placement-id") === focus.id) || null;
+  } else if (focus.kind === "stage" && typeof focus.stage === "string") {
+    target = [...root.querySelectorAll(".card[data-stage]")]
+      .find((el) => el.getAttribute("data-stage") === focus.stage) || null;
+  }
+  if (!target) return;
+  target.setAttribute("tabindex", "-1");
+  target.classList.add("ask-focus");
+  target.scrollIntoView({ block: "start" });
+  target.focus({ preventScroll: true });
 }
 
 // --- card 1: revisions ---
@@ -502,7 +531,7 @@ const b64ToText = (b64) => { try { return atob(b64); } catch { return "[binary a
 
 // --- card 2: sites ---
 function sitesCard(cid, b, refresh) {
-  const card = h("div", { class: "card" },
+  const card = h("div", { class: "card", "data-stage": "sites" },
     h("h2", {}, h("span", { class: "step" }, "2"), "Sites & required action"));
 
   if (!b.placements.length) {
@@ -705,7 +734,7 @@ function renderAsset(b64) {
 
 // --- card 3: quotes & proof ---
 function quotesCard(cid, b, refresh) {
-  const card = h("div", { class: "card" },
+  const card = h("div", { class: "card", "data-stage": "quotes" },
     h("h2", {}, h("span", { class: "step" }, "3"), "Quotes, proof & approval"));
 
   // create RFQ
@@ -807,7 +836,7 @@ function quotesCard(cid, b, refresh) {
 
 // --- card 4: settlement ---
 function settlementCard(cid, b, refresh) {
-  const card = h("div", { class: "card" },
+  const card = h("div", { class: "card", "data-stage": "payment" },
     h("h2", {}, h("span", { class: "step" }, "4"), "Scoped payment"),
     h("p", { class: "note sandbox" },
       "Sandbox ledger — simulated settlement only. A human-granted session scopes amount and payees; live Celo spend is a separate authorized pilot."));
@@ -913,7 +942,7 @@ function settlementCard(cid, b, refresh) {
 
 // --- card 5: fulfillment & field evidence ---
 function fulfillmentCard(cid, b, refresh) {
-  const card = h("div", { class: "card" },
+  const card = h("div", { class: "card", "data-stage": "delivery" },
     h("h2", {}, h("span", { class: "step" }, "5"), "Delivery & field evidence"),
     h("p", { class: "muted small" },
       "Printer accepts and delivers in the print shop (switch actor). Field photo uploads queue offline and retry with the original client key."));
@@ -1027,7 +1056,7 @@ function fulfillmentCard(cid, b, refresh) {
 
 // --- card 6: release & export ---
 function releaseCard(cid, b, refresh) {
-  const card = h("div", { class: "card" },
+  const card = h("div", { class: "card", "data-stage": "release" },
     h("h2", {}, h("span", { class: "step" }, "6"), "Release & client export"));
   const err = fieldError(`e${++errSeq}`);
   const reportBox = h("div", { id: "report-box" }, h("p", { class: "muted" }, "Load the private report to preview what will ship."));
